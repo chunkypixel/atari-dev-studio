@@ -180,27 +180,38 @@ async function activate(context) {
         await configuration.ValidateCustomFoldersConfigurationEntry(event);
     }));
     // Register the mouse-over hover providers
-    await application.RegisterHoverProvidersAsync(context);
-    await application.RegisterContextHelpsAsync(context);
+    await runStartupStep('RegisterHoverProviders', () => application.RegisterHoverProvidersAsync(context));
+    await runStartupStep('RegisterContextHelps', () => application.RegisterContextHelpsAsync(context));
     // Register region folding providers
-    await application.RegisterFoldingProvidersAsync(context);
+    await runStartupStep('RegisterFoldingProviders', () => application.RegisterFoldingProvidersAsync(context));
     // Register intellisence features
-    await application.RegisterDocumentSymbolProvidersAsync(context);
-    await application.RegisterDefinitionProvidersAsync(context);
-    await application.RegisterReferenceProvidersAsync(context);
-    await application.RegisterCompletionProvidersAsync(context);
+    await runStartupStep('RegisterDocumentSymbolProviders', () => application.RegisterDocumentSymbolProvidersAsync(context));
+    await runStartupStep('RegisterDefinitionProviders', () => application.RegisterDefinitionProvidersAsync(context));
+    await runStartupStep('RegisterReferenceProviders', () => application.RegisterReferenceProvidersAsync(context));
+    await runStartupStep('RegisterCompletionProviders', () => application.RegisterCompletionProvidersAsync(context));
     // Check active documents
     // Transfer old settings
-    await configuration.TransferFolderToCustomFolders(context);
+    await runStartupStep('TransferFolderToCustomFolders', () => configuration.TransferFolderToCustomFolders(context));
     // Opening a samples folder? (on restart)
-    await configuration.ValidateOpenSamplesFileOnRestart(context);
+    await runStartupStep('ValidateOpenSamplesFileOnRestart', () => configuration.ValidateOpenSamplesFileOnRestart(context));
     // Validate any open documents (for setting language)
-    await application.ValidateOpenDocumentsOnStartup(context);
+    await runStartupStep('ValidateOpenDocumentsOnStartup', () => application.ValidateOpenDocumentsOnStartup(context));
     // Housekeeping
     // install on startup (as required)
-    await wasmtime.ValidateAndInstallWasmtime();
+    await runStartupStep('ValidateAndInstallWasmtime', () => wasmtime.ValidateAndInstallWasmtime());
     // Show welcome messages
-    await application.ShowStartupMessages(context);
+    await runStartupStep('ShowStartupMessages', () => application.ShowStartupMessages(context));
+}
+// Run a startup step, reporting (rather than propagating) any failure so later steps still run
+async function runStartupStep(name, step) {
+    try {
+        await step();
+    }
+    catch (error) {
+        const message = (error instanceof Error) ? error.message : String(error);
+        application.WriteToCompilerTerminal(`- WARNING: Startup step '${name}' failed: ${message}`);
+        console.error(`Startup step '${name}' failed`, error);
+    }
 }
 // this method is called when your extension is deactivated
 function deactivate() { }
